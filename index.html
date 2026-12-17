@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Commute</title>
+<meta name="description" content="Live comparison of commute routes with traffic delays, incidents and cameras.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Commute">
+<meta name="theme-color" content="#14171a">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ef,#14171a);--card:light-dark(#fff,#1d2125);--ink:light-dark(#121416,#eef0f2);--mute:light-dark(#5d6266,#9aa1a7);--line:light-dark(#dedcd7,#2c3237);--acc:#ffc531;--go:#1f9d55;--slow:#f0a020;--jam:#e0442c;--stop:#8b1a10}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:#14171a;color:#eef0f2;padding:16px 16px 18px}
+header .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:760px;margin:auto}
+h1{font-size:34px;line-height:1.08;margin:14px auto 6px;max-width:760px}
+h1 b{color:var(--acc)}
+#sub{max-width:760px;margin:auto;color:#b8bec4;font-size:15px}
+main{max-width:760px;margin:auto;padding:12px 12px 40px}
+h2{font-size:20px;margin:26px 4px 8px}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #3a4148;background:#22272c;color:#eef0f2;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#14171a;border-color:var(--acc);font-weight:700}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sp{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card.best{border:2px solid var(--acc)}
+.rt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rt h3{margin:0;font-size:18px;flex:1}
+.min{font-size:30px;font-weight:800;line-height:1}
+.diff{font-weight:700}
+.diff.up{color:var(--jam)}.diff.zero{color:var(--go)}
+.meta{color:var(--mute);font-size:14px;margin:4px 0 8px}
+.strip{position:relative;height:14px;border-radius:7px;background:var(--go);overflow:hidden;margin:8px 0 4px}
+.strip i{position:absolute;top:0;bottom:0}
+.why{margin:8px 0 0;padding:0;list-style:none}
+.why li{padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.nav .btn{background:transparent;color:var(--ink);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;border-top:0}
+.note{color:var(--mute);font-size:14px}
+.err{background:light-dark(#fde8e4,#3a1d18);border-color:var(--jam)}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input{font:inherit;font-size:16px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cams{display:grid;gap:16px}
+.cams figure{margin:0}
+.cams button{display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;min-height:0}
+.cams img{width:100%;height:100%;object-fit:cover;display:block}
+.cams figcaption{font-size:15px;margin-top:6px}
+.cams .miss{display:flex;align-items:center;justify-content:center;height:100%;color:#cfd4d8;padding:16px;text-align:center}
+#lb{position:fixed;inset:0;z-index:20;background:#000;display:none;flex-direction:column;color:#fff}
+#lb.on{display:flex}
+#lb .scr{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
+#lb img{max-width:100%;max-height:100%;object-fit:contain}
+#lb .bar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex-wrap:wrap}
+#lb .cap{flex:1 1 100%;font-size:15px}
+
+.ac{position:relative}.sug{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px #0004;overflow:hidden}.sug:empty{display:none}.sug li{padding:12px;min-height:44px;cursor:pointer;border-top:1px solid var(--line)}.sug li:first-child{border-top:0}.sug li:hover,.sug li[aria-selected=true]{background:light-dark(#f1efe9,#262b30)}.sug small{display:block;color:var(--mute)}.here{margin-top:6px;background:transparent;color:var(--ink);border-color:var(--line);font-size:15px;min-height:40px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+@media (prefers-reduced-motion:no-preference){.spin{animation:p 1s infinite alternate}@keyframes p{to{opacity:.4}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <button id="dWork" aria-pressed="false">To work</button>
+    <button id="dHome" aria-pressed="false">Home</button>
+    <span class="sp"></span>
+    <button id="refresh">Refresh</button>
+  </div>
+  <h1 id="verdict">Checking traffic…</h1>
+  <div id="sub"></div>
+</header>
+<main>
+  <div id="setup"></div>
+  <section id="routes"></section>
+  <section id="nordelSec"><h2>Nordel Way, intersection by intersection</h2><div class="card" id="nordel"><span class="note">Waiting for route data…</span></div></section>
+  <section><h2>Incidents near your routes</h2><div id="inc" class="card"><span class="note">Waiting…</span></div></section>
+  <section><h2>Cameras</h2><div id="cams" class="cams"></div><p class="note">Tap a camera to see it full screen. Swipe or use Next to flip through. <a href="https://www.drivebc.ca/" rel="noopener">DriveBC map</a> · Waze has no public feed, so use the Waze button on a route to see its reports.</p></section>
+  <details class="card" id="settings"><summary>Settings</summary>
+    <form id="sform">
+      <label for="kKey">TomTom API key</label><input id="kKey" autocomplete="off" spellcheck="false">
+      <label for="kHome">Home address</label><div class="ac"><input id="kHome" placeholder="Start typing your address" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sHome"><ul class="sug" id="sHome" role="listbox"></ul></div><button type="button" class="here" data-for="kHome">Use where I am now</button>
+      <label for="kWork">Work address</label><div class="ac"><input id="kWork" placeholder="Start typing your address" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sWork"><ul class="sug" id="sWork" role="listbox"></ul></div><button type="button" class="here" data-for="kWork">Use where I am now</button>
+      <p><button type="submit">Save</button> <span id="sMsg" class="note"></span></p>
+    </form>
+    <p class="note">Everything here stays in this browser on this phone. Live data: TomTom (routes, speeds, incidents) and DriveBC (incidents, cameras).</p>
+  </details>
+</main>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Camera"><div class="scr"><img id="lbImg" alt=""></div><div class="bar"><span class="cap" id="lbCap"></span><button id="lbPrev">Previous</button><button id="lbNext">Next</button><span class="sp"></span><button id="lbClose">Close</button></div></div>
+<script>
+{
+// ---------- route strategy ----------
+// Bridges are forced with "avoid" boxes (safe on divided roads); local choices come from TomTom alternatives and a Brooke Rd via point.
+const BOX=(s,w,n,e)=>({southWestCorner:{latitude:s,longitude:w},northEastCorner:{latitude:n,longitude:e}});
+const AVOID_NORTH_ARM=BOX(49.192,-122.955,49.215,-122.880);  // Queensborough + Pattullo crossings
+const AVOID_ALEX=BOX(49.153,-122.950,49.163,-122.934);       // Alex Fraser main span
+const MARK={alex:[49.15778,-122.94205],qboro:[49.19779,-122.95009]}; // DriveBC camera spots on each bridge
+const PLANS=[
+  {id:'af',avoid:[AVOID_NORTH_ARM],alts:2},
+  {id:'brooke',avoid:[AVOID_NORTH_ARM],alts:0,via:'49.16015,-122.92150'},
+  {id:'qb',avoid:[AVOID_ALEX],alts:0}
+];
+const CAMS=[[92,'Alex Fraser mid-span, looking south'],[91,'Alex Fraser mid-span, looking north'],[577,'Hwy 91 Connector at Nordel Way, north'],[579,'Hwy 91 Connector at Nordel Way, east'],[578,'Hwy 91 Connector at Nordel Way, west'],[731,'Alex Fraser southbound approach'],[88,'North end of Queensborough Bridge, south'],[87,'North end of Queensborough Bridge, east'],[527,'Hwy 17 at Tannery Rd, west']];
+const BBOX=[-122.99,49.13,-122.83,49.22];
+// ---------- helpers ----------
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={get(k,d){try{const v=localStorage.getItem('commute.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('commute.'+k,JSON.stringify(v))}catch(e){}}};
+const qs=new URLSearchParams(location.search);
+for(const k of ['key','home','work'])if(qs.get(k))st.set(k==='key'?'key':k+'Addr',qs.get(k));
+let dir=qs.get('dir')||(new Date().getHours()<11?'work':'home');
+const mins=s=>Math.round(s/60);
+const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const ll=p=>p[0].toFixed(5)+','+p[1].toFixed(5);
+const MAG=['#7a8288','var(--slow)','#ec7a1e','var(--jam)','var(--stop)'];
+const MAGW=['slow','minor','moderate','heavy','stopped / closed'];
+const CAUSE={1:'Congestion',2:'Crash',3:'Roadwork',4:'Lane closure',5:'Road blocked',6:'Slippery road',8:'Fire',9:'Hazard',10:'Object on road',11:'Animal on road',12:'People on road',13:'Stalled vehicle',14:'Wrong-way driver',15:'Rescue / recovery',16:'Police measure',17:'Severe weather',18:'Poor visibility',19:'Precipitation',23:'Major event',26:'Slow vehicle',27:'End of queue',30:'Police checkpoint'};
+const ICON={0:'Incident',1:'Crash',2:'Fog',3:'Dangerous conditions',4:'Rain',5:'Ice',6:'Jam',7:'Lane closed',8:'Road closed',9:'Roadwork',10:'Wind',11:'Flooding',14:'Stalled vehicle'};
+const key=()=>st.get('key','');
+const tt=async(u,body)=>{const r=await fetch(u,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);if(!r.ok)throw new Error('TomTom answered '+r.status+(r.status===403||r.status===401?' (check the API key)':''));return r.json()};
+
+async function geocode(q){
+  const m=String(q).match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);if(m)return [+m[1],+m[2]];
+  const c=st.get('geo',{});if(c[q])return c[q];
+  let p=null;
+  try{const j=await tt(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(q)}.json?key=${key()}&countrySet=CA&lat=49.17&lon=-122.9&limit=1`);const x=j.results?.[0]?.position;if(x)p=[x.lat,x.lon]}catch(e){}
+  if(!p){try{const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&countrycodes=ca&limit=1`);const x=(await r.json())[0];if(x)p=[+x.lat,+x.lon]}catch(e){}}
+  if(!p)throw new Error('Could not find "'+q+'". Try a nearby cross street, or type the spot as latitude, longitude.');
+  c[q]=p;st.set('geo',c);return p;
+}
+
+// Turn one TomTom route into what the page needs
+function shape(r){
+  const pts=[];for(const l of r.legs)for(const p of l.points)pts.push([p.latitude,p.longitude]);
+  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+  const ins=(r.guidance?.instructions||[]).filter(x=>x.street||x.roadNumbers);
+  const street=i=>{let s='';for(const x of ins){if(x.pointIndex<=i)s=x.street||(x.roadNumbers||[]).join('/');else break}return s};
+  const secs=(r.sections||[]).filter(s=>s.sectionType==='TRAFFIC').map(s=>({
+    a:cum[s.startPointIndex]||0,b:cum[Math.min(s.endPointIndex,cum.length-1)]||0,mag:s.magnitudeOfDelay??0,
+    delay:s.delayInSeconds||0,speed:s.effectiveSpeedInKmh,cat:s.simpleCategory,
+    cause:(s.tec?.causes||[]).map(c=>CAUSE[c.mainCauseCode]).filter(Boolean)[0],
+    where:street(s.startPointIndex),to:street(s.endPointIndex)}));
+  // name the route by the roads it spends real distance on, in driving order, with the bridge in its place
+  const near=m=>{let bi=-1,bd=1e9;pts.forEach((p,i)=>{const d=hav(p,m);if(d<bd){bd=d;bi=i}});return bd<200?bi:-1};
+  const ai=near(MARK.alex),qi=near(MARK.qboro);
+  const bridge=ai>=0?'Alex Fraser':qi>=0?'Queensborough':'',bi=ai>=0?ai:qi;
+  const seq=[];ins.forEach((x,k)=>{const nx=ins[k+1],len=(cum[nx?nx.pointIndex:cum.length-1]-cum[x.pointIndex]);const n=x.street||(x.roadNumbers||[]).join('/');if(n&&len>700)seq.push({n,i:x.pointIndex})});
+  if(bridge)seq.push({n:bridge+' Bridge',i:bi});seq.sort((a,b)=>a.i-b.i);
+  const roads=seq.map(x=>x.n);
+  const usesNordel=roads.some(n=>/nordel/i.test(n));
+  const KEY=/bridge|nordel|river|brooke|scott|^8\d|^7\d|^9\d|^1[0-2]\d|perimeter|king george|stewart|royal|front|columbia|mcbride|pattullo/i;
+  const name=roads.filter(n=>KEY.test(n)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5);
+  return {sum:r.summary,pts,cum,len:cum[cum.length-1],secs,roads,bridge,usesNordel,name:name.join(' → ')||roads.slice(0,3).join(' → ')||'Route'};
+}
+async function plan(o,d,p){
+  const via=p.via?[await geocode(p.via)]:[];
+  const pts=[o,...via,d].map(ll).join(':');
+  const j=await tt(`https://api.tomtom.com/routing/1/calculateRoute/${pts}/json?key=${key()}&traffic=true&travelMode=car&routeType=fastest&departAt=now&computeTravelTimeFor=all&sectionType=traffic&instructionsType=text&language=en-GB&maxAlternatives=${p.alts}`,{avoidAreas:{rectangles:p.avoid}});
+  return (j.routes||[]).map(r=>Object.assign(shape(r),{plan:p.id,via}));
+}
+
+// ---------- Nordel intersections (OpenStreetMap, fetched once and kept) ----------
+let NORDEL=st.get('nordel',null);
+async function loadNordel(){
+  if(NORDEL&&NORDEL.v===2)return;
+  const q=`[out:json][timeout:25];way["name"="Nordel Way"](49.12,-122.96,49.18,-122.85)->.n;node(w.n)->.nn;node.nn["highway"="traffic_signals"]->.s;.s out;way(bn.nn)["highway"]["name"]["name"!="Nordel Way"]->.x;.x out body;node(w.x)->.xn;node.xn.nn;out;`;
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
+  const j=await r.json();const el=j.elements||[];
+  const sig=el.filter(e=>e.type==='node'&&e.tags?.highway==='traffic_signals');
+  const ways=el.filter(e=>e.type==='way');
+  const junc=el.filter(e=>e.type==='node'&&!(e.tags?.highway==='traffic_signals'&&!ways.some(w=>w.nodes.includes(e.id))));
+  const list=[];
+  for(const n of junc){const w=ways.filter(w=>w.nodes.includes(n.id));if(!w.length)continue;
+    const nm=w.map(x=>x.tags.name).find(x=>!/nordel/i.test(x));if(!nm)continue;
+    const p=[n.lat,n.lon],ramp=w.every(x=>/_link$/.test(x.tags.highway));
+    const ex=list.find(x=>(x.name===nm||hav(x.p,p)<90)&&hav(x.p,p)<250);
+    if(ex){if(!ex.name.includes(nm)&&!ramp)ex.name+=' / '+nm;continue}
+    list.push({name:nm,p,ramp});}
+  for(const x of list)x.sig=sig.some(s=>hav([s.lat,s.lon],x.p)<90);
+  list.sort((a,b)=>a.p[1]-b.p[1]);
+  NORDEL={v:2,t:Date.now(),list};st.set('nordel',NORDEL);
+}
+
+// ---------- rendering ----------
+function setDir(d){dir=d;run()}
+$('#dWork').onclick=()=>setDir('work');$('#dHome').onclick=()=>setDir('home');$('#refresh').onclick=()=>run();
+function gmaps(o,d,r){const w=r.via.slice();if(r.bridge==='Alex Fraser')w.push(MARK.alex);if(r.bridge==='Queensborough')w.push(MARK.qboro);
+  if(dir==='home'&&w.length>1)w.reverse();
+  return `https://www.google.com/maps/dir/?api=1&origin=${ll(o)}&destination=${ll(d)}${w.length?'&waypoints='+encodeURIComponent(w.map(ll).join('|')):''}&travelmode=driving&dir_action=navigate`}
+const waze=d=>`https://waze.com/ul?ll=${ll(d)}&navigate=yes`;
+
+function reasons(r){
+  const out=r.secs.filter(s=>s.delay>=30||s.mag>=2).sort((a,b)=>b.delay-a.delay).map(s=>{
+    const what=s.cat==='ROAD_CLOSURE'?'Closure':s.cat==='ROAD_WORK'?'Roadwork':(s.cause||'Slow traffic');
+    return `<li><span class="dot" style="background:${MAG[s.mag]||MAG[0]}"></span><b>${esc(what)}</b> on ${esc(s.where||'route')}${s.to&&s.to!==s.where?' toward '+esc(s.to):''}: ${(Math.max(s.b-s.a,0)/1000).toFixed(1)} km${s.speed?' at '+s.speed+' km/h':''}, +${mins(s.delay)} min</li>`});
+  for(const i of r.inc)out.unshift(`<li><span class="dot" style="background:var(--jam)"></span><b>${esc(i.kind)}</b>: ${esc(i.text)}</li>`);
+  const u=r.sum.travelTimeInSeconds-(r.sum.historicTrafficTravelTimeInSeconds||r.sum.travelTimeInSeconds);
+  if(u>=180)out.push(`<li><span class="dot" style="background:var(--slow)"></span><b>Heavier than normal</b> for this time of day: ${mins(u)} min over the usual</li>`);
+  return out.length?`<ul class="why">${out.join('')}</ul>`:`<p class="note">No slowdowns reported on this route.</p>`;
+}
+function strip(r){
+  return `<div class="strip" aria-hidden="true">${r.secs.map(s=>`<i style="left:${(s.a/r.len*100).toFixed(2)}%;width:${Math.max((s.b-s.a)/r.len*100,.8).toFixed(2)}%;background:${MAG[s.mag]||MAG[0]}"></i>`).join('')}</div><div class="note" style="display:flex"><span>${dir==='work'?'Home':'Work'}</span><span class="sp"></span><span>${(r.len/1000).toFixed(1)} km</span><span class="sp"></span><span>${dir==='work'?'Work':'Home'}</span></div>`;
+}
+function trend(id,sec){
+  const h=st.get('hist',[]).filter(x=>x.dir===dir&&Date.now()-x.t<30*60e3&&Date.now()-x.t>4*60e3&&x.v[id]);
+  if(!h.length)return '';const o=h[0],d=mins(sec-o.v[id]),ago=Math.round((Date.now()-o.t)/60e3);
+  return d===0?` · steady for ${ago} min`:` · ${d>0?'worse':'better'} by ${Math.abs(d)} min in ${ago} min`;
+}
+
+function nordelTable(rs){
+  const el=$('#nordel');
+  if(!NORDEL?.list?.length){el.innerHTML='<span class="note">The Nordel intersection list comes from OpenStreetMap, which did not answer. It retries on the next refresh.</span>';return}
+  const on=rs.filter(r=>r.usesNordel);
+  const L=NORDEL.list,ord=dir==='work'?L.slice().reverse():L;
+  const rows=ord.map(x=>{
+    let best=null;
+    for(const r of on){let bi=-1,bd=1e9;r.pts.forEach((p,i)=>{const d=hav(p,x.p);if(d<bd){bd=d;bi=i}});if(bd<70){best={r,d:r.cum[bi]};break}}
+    const nm=`${esc(x.name)}${x.sig?'':' <span class="note">(no signal)</span>'}`;
+    if(!best)return `<tr><td>${nm}</td><td class="note" colspan="2">Not on these routes</td></tr>`;
+    const lo=best.d-600,q=best.r.secs.filter(s=>s.b>lo&&s.a<best.d+20);
+    if(!q.length)return `<tr><td>${nm}</td><td><span class="dot" style="background:var(--go)"></span>Clear</td><td></td></tr>`;
+    const m=Math.max(...q.map(s=>s.mag)),len=q.reduce((t,s)=>t+Math.max(0,Math.min(s.b,best.d)-Math.max(s.a,lo)),0),sp=Math.min(...q.map(s=>s.speed||99));
+    return `<tr><td>${nm}</td><td><span class="dot" style="background:${MAG[m]}"></span>${esc(MAGW[m])}</td><td>Queue about ${Math.max(50,Math.round(len/50)*50)} m${sp<99?', '+sp+' km/h':''}</td></tr>`;
+  });
+  const n=L.filter(x=>!x.ramp).length,sg=L.filter(x=>x.sig).length;
+  el.innerHTML=`<p class="note">${n} intersections on Nordel Way, ${sg} with signals, listed in your direction of travel (${dir==='work'?'westbound':'eastbound'}). Backup is the queue just before each one, from live speeds on your routes.</p><table><thead><tr><th>Intersection</th><th>Backup</th><th>Detail</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+async function incidents(all){
+  const near=c=>all.filter(r=>c.some(p=>r.pts.some(q=>hav(q,p)<60)));
+  const list=[];
+  try{
+    const f='{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,delay}}}';
+    const j=await tt(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${key()}&bbox=${BBOX.join(',')}&fields=${encodeURIComponent(f)}&language=en-GB&timeValidityFilter=present`);
+    for(const i of j.incidents||[]){const g=i.geometry,c=(g.type==='Point'?[g.coordinates]:g.coordinates).map(p=>[p[1],p[0]]),pr=i.properties;
+      if(pr.iconCategory===6)continue; // plain jams already show on each route
+      const rs=near(c);if(!rs.length)continue;
+      const kind=ICON[pr.iconCategory]||'Incident',text=`${(pr.events||[]).map(e=>e.description).join(', ')}${pr.from?' — '+pr.from+(pr.to?' to '+pr.to:''):''}${pr.delay?' (+'+mins(pr.delay)+' min)':''}`;
+      list.push({kind,text,rs});rs.forEach(r=>r.inc.push({kind,text}));}
+  }catch(e){list.push({kind:'TomTom incidents unavailable',text:e.message,rs:[]})}
+  try{
+    const r=await fetch(`https://api.open511.gov.bc.ca/events?format=json&status=ACTIVE&bbox=${BBOX.join(',')}&limit=100`);
+    const j=await r.json();
+    for(const e of j.events||[]){const g=e.geography||{},c=g.type==='Point'?[[g.coordinates[1],g.coordinates[0]]]:(g.coordinates||[]).map(p=>[p[1],p[0]]);
+      const rs=near(c);if(!rs.length)continue;
+      const kind='DriveBC '+(e.event_type||'event').toLowerCase().replace(/_/g,' '),text=e.description||e.headline||'';
+      list.push({kind,text,rs});rs.forEach(r=>r.inc.push({kind,text}));}
+  }catch(e){list.push({kind:'DriveBC unavailable',text:'The DriveBC feed could not be reached.',rs:[]})}
+  $('#inc').innerHTML=list.length?`<ul class="why">${list.map(i=>`<li><b>${esc(i.kind)}</b>${i.rs.length?' <span class="note">(on '+esc(i.rs.map(r=>r.label).join(', '))+')</span>':''}<br>${esc(i.text)}</li>`).join('')}</ul>`:'<span class="note">Nothing reported near your routes right now.</span>';
+}
+
+const camUrl=id=>`https://www.drivebc.ca/images/${id}.jpg?t=${Math.floor(Date.now()/60e3)}`;
+let camList=[],camAt=0;
+function cams(){
+  camList=dir==='work'?CAMS:CAMS.slice().sort((a,b)=>(a[0]===91?-1:0)-(b[0]===91?-1:0));
+  $('#cams').innerHTML=camList.map(([id,cap],i)=>`<figure><button data-i="${i}" aria-label="Open ${esc(cap)} full screen"><img alt="${esc(cap)}" src="${camUrl(id)}" referrerpolicy="no-referrer" data-id="${id}"></button><figcaption>${esc(cap)} · <a href="https://www.drivebc.ca/images/${id}.jpg" rel="noopener">open on DriveBC</a></figcaption></figure>`).join('');
+  for(const img of $('#cams').querySelectorAll('img'))img.addEventListener('error',()=>{
+    if(!img.dataset.retry){img.dataset.retry=1;setTimeout(()=>{img.src=camUrl(img.dataset.id)+'&r=1'},1500);return}
+    img.parentElement.innerHTML='<span class="miss">Camera image did not load. Tap "open on DriveBC" below.</span>'},{once:false});
+}
+function lbShow(i){camAt=(i+camList.length)%camList.length;const [id,cap]=camList[camAt];$('#lbImg').src=camUrl(id);$('#lbImg').alt=cap;$('#lbCap').textContent=cap;$('#lb').classList.add('on');document.body.style.overflow='hidden'}
+function lbHide(){$('#lb').classList.remove('on');document.body.style.overflow=''}
+$('#cams').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)lbShow(+b.dataset.i)});
+$('#lbPrev').onclick=()=>lbShow(camAt-1);$('#lbNext').onclick=()=>lbShow(camAt+1);$('#lbClose').onclick=lbHide;
+document.addEventListener('keydown',e=>{if(!$('#lb').classList.contains('on'))return;if(e.key==='Escape')lbHide();if(e.key==='ArrowRight')lbShow(camAt+1);if(e.key==='ArrowLeft')lbShow(camAt-1)});
+{let x0=null;$('#lb').addEventListener('touchstart',e=>{x0=e.touches.length===1?e.touches[0].clientX:null},{passive:true});
+ $('#lb').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>60)lbShow(camAt+(dx<0?1:-1));x0=null})}
+
+let busy=false;
+async function run(){
+  $('#dWork').setAttribute('aria-pressed',dir==='work');$('#dHome').setAttribute('aria-pressed',dir==='home');
+  cams();
+  if(!key()||!st.get('homeAddr')||!st.get('workAddr')){showSetup();return}
+  if(busy)return;busy=true;$('#setup').innerHTML='';
+  $('#verdict').innerHTML='<span class="spin">Checking traffic…</span>';last=Date.now();
+  try{
+    const home=await geocode(st.get('homeAddr')),work=await geocode(st.get('workAddr'));
+    const o=dir==='work'?home:work,d=dir==='work'?work:home;
+    loadNordel().catch(()=>{});
+    const errs=[],got=[];
+    await Promise.all(PLANS.map(async p=>{try{got.push(...await plan(o,d,p))}catch(e){errs.push(e.message)}}));
+    if(!got.length)throw new Error(errs[0]||'No routes found');
+    // drop near-duplicates (same name and within a minute)
+    const ok=[];got.sort((a,b)=>a.sum.travelTimeInSeconds-b.sum.travelTimeInSeconds).forEach(r=>{if(!ok.some(x=>x.name===r.name&&Math.abs(x.sum.travelTimeInSeconds-r.sum.travelTimeInSeconds)<60))ok.push(r)});
+    ok.forEach(r=>{r.inc=[];r.label=r.name;r.id=r.name});
+    await incidents(ok);
+    const best=ok[0],bt=best.sum.travelTimeInSeconds;
+    const def=ok.find(r=>r.usesNordel&&r.bridge==='Alex Fraser')||best;
+    const now=new Date(),t=x=>x.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    if(def===best){
+      $('#verdict').innerHTML=`Your usual way is fastest`;
+      $('#sub').textContent=`${best.name}: ${mins(bt)} min${ok[1]?(mins(ok[1].sum.travelTimeInSeconds-bt)<1?`, tied with ${ok[1].name}`:`, ${mins(ok[1].sum.travelTimeInSeconds-bt)} min ahead of the next option`):''}. Arrive about ${t(new Date(now.getTime()+bt*1e3))}. Updated ${t(now)}.`;
+    }else{
+      $('#verdict').innerHTML=`Take <b>${esc(best.name)}</b>`;
+      $('#sub').textContent=`${mins(bt)} min, ${mins(def.sum.travelTimeInSeconds-bt)} min faster than your usual way. Arrive about ${t(new Date(now.getTime()+bt*1e3))}. Updated ${t(now)}.`;
+    }
+    $('#routes').innerHTML=`<h2>${ok.length} ways ${dir==='work'?'to work':'home'}</h2>`+ok.map(r=>{const tm=r.sum.travelTimeInSeconds,df=mins(tm-bt);
+      return `<article class="card${r===best?' best':''}"><div class="rt"><h3>${esc(r.name)}${r===def?' <span class="note">(usual)</span>':''}</h3><span class="min">${mins(tm)}<small style="font-size:15px"> min</small></span></div>
+      <div class="meta"><span class="diff ${df>0?'up':'zero'}">${df>0?'+'+df+' min vs fastest':'Fastest'}</span> · ${mins(r.sum.trafficDelayInSeconds||0)} min of traffic delay${trend(r.id,tm)}</div>
+      ${strip(r)}${reasons(r)}
+      <div class="nav"><a class="btn" href="${gmaps(o,d,r)}" rel="noopener">Go in Google Maps</a><a class="btn" href="${waze(d)}" rel="noopener">Waze</a></div></article>`}).join('')+
+      (errs.length?`<p class="note">Some route checks failed: ${esc(errs.join('; '))}</p>`:'');
+    const h=st.get('hist',[]).filter(x=>Date.now()-x.t<60*60e3);h.push({t:Date.now(),dir,v:Object.fromEntries(ok.map(r=>[r.id,r.sum.travelTimeInSeconds]))});st.set('hist',h);
+    try{await loadNordel()}catch(e){}
+    nordelTable(ok);
+  }catch(e){$('#verdict').textContent='Could not get traffic';$('#sub').textContent=e.message}
+  finally{busy=false}
+}
+
+function showSetup(){
+  $('#verdict').textContent='One-time setup';$('#sub').textContent='Add a free TomTom key and your two addresses below.';
+  $('#setup').innerHTML=`<div class="card"><ol><li>Make a free account at <a href="https://developer.tomtom.com/" rel="noopener">developer.tomtom.com</a>. No credit card is needed.</li><li>Copy the API key from your dashboard.</li><li>Paste it in Settings below with your home and work addresses, then tap Save.</li></ol></div>`;
+  $('#settings').open=true;
+}
+
+// ---------- address finder ----------
+async function suggest(q){
+  const out=[];
+  if(key()){try{const j=await tt(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${key()}&typeahead=true&countrySet=CA&lat=49.17&lon=-122.88&radius=60000&limit=6&idxSet=PAD,Addr,Str,POI`);
+    for(const r of j.results||[])out.push({main:r.poi?.name||r.address.streetNumber&&`${r.address.streetNumber} ${r.address.streetName}`||r.address.streetName||r.address.freeformAddress,sub:r.address.freeformAddress,p:[r.position.lat,r.position.lon]})}catch(e){}}
+  if(!out.length){try{const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=49.17&lon=-122.88&limit=6&lang=en&bbox=-123.4,48.9,-122.2,49.5`);const j=await r.json();
+    for(const f of j.features||[]){const p=f.properties,c=f.geometry.coordinates;out.push({main:[p.housenumber,p.street||p.name].filter(Boolean).join(' ')||p.name,sub:[p.name!==p.street?p.name:'',p.city||p.district,p.state].filter(Boolean).join(', '),p:[c[1],c[0]]})}}catch(e){}}
+  return out;
+}
+function finder(inp,list){
+  let t=0,items=[],sel=-1;
+  const show=()=>{list.innerHTML=items.map((x,i)=>`<li role="option" id="${list.id}${i}" aria-selected="${i===sel}">${esc(x.main)}<small>${esc(x.sub)}</small></li>`).join('');inp.setAttribute('aria-expanded',items.length>0)};
+  const pick=i=>{const x=items[i];if(!x)return;const label=x.sub&&!x.sub.startsWith(x.main)?`${x.main}, ${x.sub}`:(x.sub||x.main);inp.value=label;const c=st.get('geo',{});c[label]=x.p;st.set('geo',c);items=[];show()};
+  inp.addEventListener('input',()=>{clearTimeout(t);const q=inp.value.trim();if(q.length<3){items=[];show();return}
+    t=setTimeout(async()=>{const r=await suggest(q);if(inp.value.trim()===q){items=r;sel=-1;show();if(!r.length)list.innerHTML='<li class="note" aria-disabled="true">No matches yet. Keep typing, or use "Use where I am now".</li>'}},350)});
+  inp.addEventListener('keydown',e=>{if(!items.length)return;if(e.key==='ArrowDown'){sel=(sel+1)%items.length;show();e.preventDefault()}else if(e.key==='ArrowUp'){sel=(sel-1+items.length)%items.length;show();e.preventDefault()}else if(e.key==='Enter'&&sel>=0){pick(sel);e.preventDefault()}else if(e.key==='Escape'){items=[];show()}});
+  list.addEventListener('mousedown',e=>e.preventDefault());
+  list.addEventListener('click',e=>{const li=e.target.closest('li[role=option]');if(li)pick([...list.children].indexOf(li))});
+  inp.addEventListener('blur',()=>setTimeout(()=>{items=[];show()},150));
+}
+finder($('#kHome'),$('#sHome'));finder($('#kWork'),$('#sWork'));
+for(const b of document.querySelectorAll('.here'))b.addEventListener('click',()=>{
+  const inp=$('#'+b.dataset.for);if(!navigator.geolocation){$('#sMsg').textContent='This browser cannot share your location.';return}
+  b.textContent='Finding you…';
+  navigator.geolocation.getCurrentPosition(p=>{inp.value=p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5);b.textContent='Use where I am now';$('#sMsg').textContent='Location filled in. Tap Save.'},
+    ()=>{b.textContent='Use where I am now';$('#sMsg').textContent='Location was not shared. Allow location for this page in Safari settings, or type the address.'},{enableHighAccuracy:true,timeout:15000});
+});
+$('#kKey').value=st.get('key','');$('#kHome').value=st.get('homeAddr','');$('#kWork').value=st.get('workAddr','');
+$('#sform').addEventListener('submit',e=>{e.preventDefault();st.set('key',$('#kKey').value.trim());st.set('homeAddr',$('#kHome').value.trim());st.set('workAddr',$('#kWork').value.trim());$('#sMsg').textContent='Saved.';$('#settings').open=false;run()});
+// No auto refresh. Coming back to the page refreshes only if the last check is over 5 minutes old.
+let last=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-last>5*60e3)run()});
+run();
+}
+</script>
+</body>
+</html>
